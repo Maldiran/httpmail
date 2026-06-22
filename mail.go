@@ -35,14 +35,89 @@ type CfgMail struct {
 	smtpTls      mail.TLSPolicy
 }
 
-// This method configures mail server by reading values from the following environment variables:
+var config CfgMail
+
+// This function configures mail server by reading values from the following environment variables:
 // - SMTP_USER - smtp username;
 // - SMTP_PASSWORD - smtp password;
 // - SMTP_PORT - smtp server port;
 // - SMTP_DOMAIN - smtp server domain;
 // - SMTP_AUTH_TYPE - authentication type, must be string value of SMTPAuthType from github.com/wneessen/go-mail. Default is SMTPAuthAutoDiscover.
 // - SMTP_TLS - smtp tls settings, must be string value of TLSPolicy from github.com/wneessen/go-mail. Default is TLSMandatory.
-func (cfg *CfgMail) Config() error {
+func Config() error {
+	if err := config.config(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// Function for sending mail.
+// Uses values from CfgMail struct to connect to the mail server.
+// User must provide sender information, recipient email, message subject, httpview.View (containing Text and HTML templates), and data to populate those templates
+func SendMail(sender MailSender, destination, subject string, view *httpview.View, data any) error {
+	message := mail.NewMsg()
+	if err := message.FromFormat(sender.From.Name, sender.From.Mail); err != nil {
+		slog.Warn("failed to set FROM address",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	if err := message.ReplyToFormat(sender.ReplyTo.Name, sender.ReplyTo.Mail); err != nil {
+		slog.Warn("failed to set FROM address",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	if err := message.To(destination); err != nil {
+		slog.Warn("failed to set TO address",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	message.Subject(subject)
+
+	// We cannot use SetBodyHTMLTemplate or AddAlternativeTextTemplate here, because they do not support named templates (fixed on github, awaiting release)
+	htBuf := bytes.NewBuffer(nil)
+	if err := view.RenderHtml(htBuf, data); err != nil {
+		slog.Warn("failed to parse html template",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	ttBuf := bytes.NewBuffer(nil)
+	if err := view.RenderText(ttBuf, data); err != nil {
+		slog.Warn("failed to parse text template",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	message.SetBodyString(mail.TypeTextHTML, htBuf.String())
+	message.AddAlternativeString(mail.TypeTextPlain, ttBuf.String())
+
+	client, err := mail.NewClient(
+		config.smtpDomain,
+		mail.WithSMTPAuth(config.smtpAuthType),
+		mail.WithPort(int(config.smtpPort)),
+		mail.WithUsername(config.smtpUser),
+		mail.WithPassword(config.smtpPassword),
+		mail.WithTLSPolicy(config.smtpTls),
+	)
+	if err != nil {
+		slog.Warn("failed to create new mail delivery client",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	if err := client.DialAndSend(message); err != nil {
+		slog.Warn("failed to deliver mail",
+			slog.Any("err", err),
+		)
+		return err
+	}
+	return nil
+}
+
+func (cfg *CfgMail) config() error {
 	var err error
 
 	cfg.smtpUser, err = httpconfig.EnvGet("SMTP_USER", "", func(s string) (string, error) { return s, nil })
@@ -95,71 +170,5 @@ func (cfg *CfgMail) Config() error {
 		return fmt.Errorf("cfgMail.config: %w", err)
 	}
 
-	return nil
-}
-
-// Function for sending mail.
-// Uses values from CfgMail struct to connect to the mail server.
-// User must provide sender information, recipient email, message subject, httpview.View (containing Text and HTML templates), and data to populate those templates
-func SendMail(sender MailSender, destination, subject string, view *httpview.View, data any) error {
-	message := mail.NewMsg()
-	if err := message.FromFormat(sender.From.Name, sender.From.Mail); err != nil {
-		slog.Warn("failed to set FROM address",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	if err := message.ReplyToFormat(sender.ReplyTo.Name, sender.ReplyTo.Mail); err != nil {
-		slog.Warn("failed to set FROM address",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	if err := message.To(destination); err != nil {
-		slog.Warn("failed to set TO address",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	message.Subject(subject)
-
-	// We cannot use SetBodyHTMLTemplate or AddAlternativeTextTemplate here, because they do not support named templates (fixed on github, awaiting release)
-	htBuf := bytes.NewBuffer(nil)
-	if err := view.RenderHtml(htBuf, data); err != nil {
-		slog.Warn("failed to parse html template",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	ttBuf := bytes.NewBuffer(nil)
-	if err := view.RenderText(ttBuf, data); err != nil {
-		slog.Warn("failed to parse text template",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	message.SetBodyString(mail.TypeTextHTML, htBuf.String())
-	message.AddAlternativeString(mail.TypeTextPlain, ttBuf.String())
-
-	client, err := mail.NewClient(
-		config.mail.smtpDomain,
-		mail.WithSMTPAuth(config.mail.smtpAuthType),
-		mail.WithPort(int(config.mail.smtpPort)),
-		mail.WithUsername(config.mail.smtpUser),
-		mail.WithPassword(config.mail.smtpPassword),
-		mail.WithTLSPolicy(config.mail.smtpTls),
-	)
-	if err != nil {
-		slog.Warn("failed to create new mail delivery client",
-			slog.Any("err", err),
-		)
-		return err
-	}
-	if err := client.DialAndSend(message); err != nil {
-		slog.Warn("failed to deliver mail",
-			slog.Any("err", err),
-		)
-		return err
-	}
 	return nil
 }
