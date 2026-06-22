@@ -1,0 +1,8 @@
+github.com/Maldiran/httpconfig v0.0.0-20260622174314-8483972d6667 h1:PIh2W+HPBRRsf4o4cj1bbz2Kj1uDOk/dOYqRFon1JLs=
+github.com/Maldiran/httpconfig v0.0.0-20260622174314-8483972d6667/go.mod h1:FvuBb7929B3Me4ciitfE6VdAeD9ZDX1UQi8d1ThAEu4=
+github.com/Maldiran/httpview v0.0.0-20260622094902-ef2706f4b205 h1:5bIC+8DpC2HVYXhciXwO8CKkWUsqLu7UPP471jpDfB4=
+github.com/Maldiran/httpview v0.0.0-20260622094902-ef2706f4b205/go.mod h1:8YIBBiRunreCAdPYHruIssN0Hrg9oUVPbsgKbI3YRoU=
+github.com/wneessen/go-mail v0.7.3 h1:g3DravXC5SMlVdboFrQA8Jx95A8sOzoBeS5F+vzNRK0=
+github.com/wneessen/go-mail v0.7.3/go.mod h1:QGhBX0yNbc1J+Mkjcu7z2rpj4B4l+BmDY8gYznPC9sk=
+golang.org/x/text v0.37.0 h1:Cqjiwd9eSg8e0QAkyCaQTNHFIIzWtidPahFWR83rTrc=
+golang.org/x/text v0.37.0/go.mod h1:a5sjxXGs9hsn/AJVwuElvCAo9v8QYLzvavO5z2PiM38=
